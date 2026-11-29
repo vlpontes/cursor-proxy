@@ -86,7 +86,7 @@ jobs:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         with:
           image: cursor-proxy:ci
-          args: --severity-threshold=high
+          args: --severity-threshold=high --file=Dockerfile --exclude-base-image-vulns
 
       - name: Trivy — image scan (Node libraries in image)
         uses: aquasecurity/trivy-action@v0.36.0

@@ -97,17 +97,45 @@ O código não depende de APIs específicas de uma release: em redes de uso real
 
 ## CI (GitHub Actions)
 
-Em push/PR em **`develop`** ou **`main`**, o workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda:
+Em push/PR em **`develop`** ou **`main`**, o workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda **dois jobs** (nomes visíveis nos checks do PR):
 
-| Job | Verificações |
-|-----|----------------|
-| **code** | `npm ci`, `npm run check`, `npm audit --audit-level=high`, Trivy no repositório |
-| **container** | `docker build`, `/health`, CONNECT de teste para `api2.cursor.sh`, Trivy na imagem |
+| Job (nome no GitHub) | O que faz |
+|----------------------|-----------|
+| **App: npm syntax, audit, Snyk OSS & Trivy (repo)** | Instala deps, `npm run check`, `npm audit`, **Snyk Open Source**, **Trivy** no código/manifests |
+| **Docker: build, smoke, Snyk image & Trivy (library)** | `docker build`, testes `/health` e CONNECT, **Snyk Container**, **Trivy** nas libs da imagem |
 
-Localmente (parte do job **code**):
+### Snyk (conta + token no GitHub)
+
+O pipeline usa [Snyk](https://snyk.io/) via actions oficiais (`snyk/actions/node`, `snyk/actions/docker`). **É obrigatório** um token no repositório:
+
+1. Crie login em [snyk.io](https://snyk.io) (plano Free cobre repos pessoais).
+2. **Account settings** → copie o **Personal/Organization API token** (também chamado *Auth Token* para CLI).
+3. No GitHub: [Settings → Secrets and variables → Actions](https://github.com/vlpontes/cursor-proxy/settings/secrets/actions) → **New repository secret**:
+   - Nome: `SNYK_TOKEN`
+   - Valor: o token do passo 2  
+
+   Ou no terminal (com `gh` autenticado):
+
+   ```bash
+   gh secret set SNYK_TOKEN --repo vlpontes/cursor-proxy
+   # cole o token quando solicitado
+   ```
+
+4. (Opcional) Em Snyk, importe o repositório para ver histórico no dashboard; o CI **não exige** importação manual para falhar/passar no PR — só o `SNYK_TOKEN`.
+
+### Trivy (sem conta)
+
+**Trivy** roda só na action: baixa o binário e a base de CVEs no runner. **Não** precisa conta Aqua.
+
+### Ruleset em `main`
+
+Os checks obrigatórios no merge em `main` usam **exatamente** os nomes dos jobs acima (altere o ruleset se renomear jobs no workflow).
+
+### Reproduzir localmente (parte npm)
 
 ```bash
 npm ci && npm run check && npm audit --audit-level=high
+# Snyk/Trivy local: instale snyk CLI / trivy se quiser paridade total com o CI
 ```
 
 ---

@@ -1,20 +1,18 @@
-FROM node:20-alpine
+FROM node:20-bookworm-slim AS deps
 
 WORKDIR /app
-
-RUN addgroup -g 1001 -S app && adduser -S app -u 1001 -G app
 
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
-COPY server.js ./
+FROM gcr.io/distroless/nodejs20-debian12:nonroot
 
-USER app
+WORKDIR /app
+
+COPY --from=deps --chown=nonroot:nonroot /app/node_modules ./node_modules
+COPY --chown=nonroot:nonroot server.js ./
 
 EXPOSE 3080
 ENV PORT=3080
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-  CMD node -e "require('http').get('http://127.0.0.1:'+(process.env.PORT||3080)+'/health',(r)=>{process.exit(r.statusCode===200?0:1)}).on('error',()=>process.exit(1))"
-
-CMD ["node", "server.js"]
+CMD ["server.js"]

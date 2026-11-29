@@ -122,12 +122,21 @@ services:
 
 Com `network_mode: host`, não use `ports:`; o processo usa a porta 3080 do host diretamente.
 
-**Automação:** o `docker-compose.yml` já define `restart: unless-stopped`. Para horário comercial em vez de cron nos scripts, agende no host, por exemplo:
+**Automação — escolha um comportamento:**
+
+| Objetivo | O que fazer |
+|----------|-------------|
+| **Proxy ligado o tempo todo** | `docker compose up -d` uma vez. O `restart: unless-stopped` no compose faz o container **voltar** depois de reboot da máquina ou se o processo cair. **Não** use cron para isso. |
+| **Só horário comercial (como o cron da abordagem npm)** | O `unless-stopped` **não** desliga à noite: o container fica de pé até você parar. Use **cron no host** para subir e descer nos mesmos horários: |
 
 ```cron
 0 7 * * 1-5 cd /caminho/para/cursor-proxy && docker compose up -d
 0 23 * * 1-5 cd /caminho/para/cursor-proxy && docker compose stop
 ```
+
+- **7h:** garante que o container está rodando (seg–sex).
+- **23h:** `compose stop` desliga de propósito; com `unless-stopped`, após um `stop` manual o Docker **não** religa sozinho no boot (até o próximo `up -d` das 7h).
+- Se o processo **cair** entre 7h e 23h, o `unless-stopped` pode religar — isso é desejado (resiliência no horário de uso).
 
 ---
 

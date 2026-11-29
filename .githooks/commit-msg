@@ -1,4 +1,0 @@
-#!/bin/sh
-# Remove trailer do assistente; mantém só a mensagem humana.
-tmp=$(mktemp) || exit 1
-grep -v '^Co-authored-by: Cursor <cursoragent@cursor.com>$' "$1" >"$tmp" && mv "$tmp" "$1"

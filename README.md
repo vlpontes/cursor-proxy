@@ -58,7 +58,6 @@ Na **Máquina B**: editor instalado (Cursor, VS Code, VSCodium, etc.); **não** 
 git clone <URL_DO_REPOSITORIO> cursor-proxy
 cd cursor-proxy
 git checkout develop
-git config core.hooksPath .githooks   # opcional: remove trailer Co-authored-by de ferramentas nos commits
 ```
 
 ---

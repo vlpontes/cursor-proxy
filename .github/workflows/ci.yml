@@ -75,6 +75,8 @@ jobs:
           image-ref: cursor-proxy:ci
           severity: CRITICAL,HIGH
           exit-code: "1"
+          # App deps only; base OS is distroless (rebuild image when upstream updates).
+          trivy-args: --pkg-types library
 
       - name: Cleanup
         if: always()

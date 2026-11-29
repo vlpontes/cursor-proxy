@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  code:
+    name: Code (npm)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Syntax check
+        run: npm run check
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+
+      - name: Trivy filesystem scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          skip-dirs: node_modules
+
+  container:
+    name: Container (Docker)
+    runs-on: ubuntu-latest
+    needs: code
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t cursor-proxy:ci .
+
+      - name: Start container and wait for health
+        run: |
+          docker run -d --name cursor-proxy-ci -p 3080:3080 cursor-proxy:ci
+          for i in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:3080/health | grep -q '"status":"ok"'; then
+              echo "Health OK"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Health check failed"
+          docker logs cursor-proxy-ci
+          exit 1
+
+      - name: HTTPS CONNECT smoke test
+        run: |
+          curl -fsS -o /dev/null -w "%{http_code}\n" \
+            --proxy http://127.0.0.1:3080 -m 20 https://api2.cursor.sh/ | grep -q '^200$'
+
+      - name: Trivy image scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: cursor-proxy:ci
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+
+      - name: Cleanup
+        if: always()
+        run: docker rm -f cursor-proxy-ci 2>/dev/null || true

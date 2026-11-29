@@ -62,6 +62,23 @@ git config core.hooksPath .githooks   # opcional: remove trailer Co-authored-by 
 
 ---
 
+## CI (GitHub Actions)
+
+Em cada push/PR na `main`, o workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda:
+
+| Job | Verificações |
+|-----|----------------|
+| **code** | `npm ci`, `npm run check`, `npm audit --audit-level=high`, Trivy no repositório |
+| **container** | `docker build`, `/health`, CONNECT de teste para `api2.cursor.sh`, Trivy na imagem |
+
+Localmente (parte do job **code**):
+
+```bash
+npm ci && npm run check && npm audit --audit-level=high
+```
+
+---
+
 ## Abordagem A — Node/npm na máquina
 
 **Debian/Ubuntu (exemplo):**

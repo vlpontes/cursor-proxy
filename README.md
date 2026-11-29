@@ -57,14 +57,37 @@ Na **Máquina B**: editor instalado (Cursor, VS Code, VSCodium, etc.); **não** 
 ```bash
 git clone <URL_DO_REPOSITORIO> cursor-proxy
 cd cursor-proxy
+git checkout develop
 git config core.hooksPath .githooks   # opcional: remove trailer Co-authored-by de ferramentas nos commits
 ```
 
 ---
 
+## Fluxo de branches (`develop` → `main`)
+
+| Branch | Uso |
+|--------|-----|
+| **`develop`** | Integração: commits, PRs de trabalho, CI. **Branch padrão** para desenvolver. |
+| **`main`** | Linha estável / release. Só entra conteúdo via **PR** a partir de `develop`. |
+
+**Fluxo**
+
+1. Trabalhe em `develop` (ou crie branch `feature/*` → PR para `develop`).
+2. Com CI verde, abra **PR `develop` → `main`** para promover.
+3. **Não** faça push direto em `main`.
+
+**No GitHub (recomendado)** — [Settings → Branches](https://github.com/vlpontes/cursor-proxy/settings/branches):
+
+- Proteger **`main`**: exigir PR, exigir status check **CI** (quando Actions estiver ativo).
+- Opcional: proteger **`develop`** com exigência de PR para colaboradores.
+
+Defina **default branch** = **`develop`** em [Settings → General](https://github.com/vlpontes/cursor-proxy/settings).
+
+---
+
 ## CI (GitHub Actions)
 
-Em cada push/PR na `main`, o workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda:
+Em push/PR em **`develop`** ou **`main`**, o workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda:
 
 | Job | Verificações |
 |-----|----------------|

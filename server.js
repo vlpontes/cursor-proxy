@@ -42,9 +42,51 @@ function isAllowedHost(host) {
   return ALLOWED_HOST_PATTERNS.some((re) => re.test(host));
 }
 
+// --- Opcional: restringir IP do cliente (Máquina B) ---
+// Padrão: lista vazia → qualquer cliente na rede pode usar o proxy.
+// Para ativar: descomente UMA das opções abaixo e reinicie o proxy.
+//
+// Opção A — IPs fixos no código:
+// const ALLOWED_CLIENT_IPS = [
+//   '192.168.1.20',
+//   '192.168.18.50',
+// ];
+//
+// Opção B — variável de ambiente (npm, scripts/ ou docker-compose):
+// const ALLOWED_CLIENT_IPS = (process.env.ALLOWED_CLIENT_IPS || '')
+//   .split(',')
+//   .map((s) => s.trim())
+//   .filter(Boolean);
+//
+const ALLOWED_CLIENT_IPS = [];
+
+function normalizeClientIp(raw) {
+  if (!raw) return '';
+  return raw.replace(/^::ffff:/, '');
+}
+
+function isClientIpAllowed(ip) {
+  if (ALLOWED_CLIENT_IPS.length === 0) return true;
+  return ALLOWED_CLIENT_IPS.includes(normalizeClientIp(ip));
+}
+
+function rejectClientOnConnect(clientSocket, clientIp) {
+  console.log(`CONNECT rejeitado (cliente não autorizado): ${clientIp || '?'}`);
+  clientSocket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+  clientSocket.end();
+}
+
 const app = express();
 
 app.use((req, res, next) => {
+  if (ALLOWED_CLIENT_IPS.length > 0) {
+    const clientIp = normalizeClientIp(req.socket.remoteAddress);
+    if (!isClientIpAllowed(clientIp)) {
+      console.log(`HTTP rejeitado (cliente não autorizado): ${clientIp || '?'}`);
+      res.status(403).json({ error: 'Forbidden', message: 'Client IP not allowed' });
+      return;
+    }
+  }
   console.log(`${new Date().toISOString()} ${req.method} ${req.path}`);
   next();
 });
@@ -105,6 +147,14 @@ app.get('/', (req, res) => {
 const server = http.createServer(app);
 
 server.on('connect', (req, clientSocket, head) => {
+  if (ALLOWED_CLIENT_IPS.length > 0) {
+    const clientIp = normalizeClientIp(clientSocket.remoteAddress);
+    if (!isClientIpAllowed(clientIp)) {
+      rejectClientOnConnect(clientSocket, clientIp);
+      return;
+    }
+  }
+
   // Parse host:port (suporta [IPv6]:port)
   let host, portStr;
   const url = req.url.trim();

@@ -58,6 +58,7 @@ if EXISTING_PID="$(find_proxy_pid_by_port)"; then
 fi
 
 cd "$DIR"
+# Opcional: restrinja a Máquina B — ALLOWED_CLIENT_IPS="192.168.1.20" (ver README e server.js)
 nohup env PORT="$PORT" "$NODE_BIN" server.js >> "$LOG_FILE" 2>&1 &
 echo $! > "$PID_FILE"
 log "Proxy iniciado na porta $PORT (PID $(cat "$PID_FILE")). Log: $LOG_FILE"

@@ -57,6 +57,7 @@ Na **Máquina B**: editor instalado (Cursor, VS Code, VSCodium, etc.); **não** 
 ```bash
 git clone <URL_DO_REPOSITORIO> cursor-proxy
 cd cursor-proxy
+git config core.hooksPath .githooks   # opcional: remove trailer Co-authored-by de ferramentas nos commits
 ```
 
 ---
@@ -154,6 +155,31 @@ Ou, só para teste na LAN inteira: `sudo ufw allow 3080/tcp && sudo ufw reload`.
 
 Anote o IP da Máquina A: `hostname -I`.
 
+### Restringir IP do cliente no proxy (opcional)
+
+Por padrão **qualquer host na LAN** que alcance a porta **3080** pode usar o proxy (só destinos Cursor, mas ainda assim pode gerar carga). Se quiser permitir **apenas a(s) Máquina(s) B**, use **uma** das opções abaixo — a lógica já está em `server.js`, **desativada** enquanto `ALLOWED_CLIENT_IPS` for lista vazia.
+
+**Onde editar:** bloco `Opcional: restringir IP do cliente` no início de `server.js` (após as regras de domínio).
+
+| Opção | O que fazer |
+|-------|-------------|
+| **A — Lista no código** | Comente `const ALLOWED_CLIENT_IPS = [];` e **descomente** o array de exemplo com os IPv4 da Máquina B. |
+| **B — Variável de ambiente** | Comente `const ALLOWED_CLIENT_IPS = [];` e **descomente** a leitura de `process.env.ALLOWED_CLIENT_IPS`. Defina `192.168.1.20,192.168.18.50` (vírgula, sem espaços obrigatórios). |
+
+**npm / script:** em `scripts/start-proxy.sh`, passe no `nohup`, por exemplo:
+
+```bash
+env ALLOWED_CLIENT_IPS="192.168.1.20" PORT="$PORT" "$NODE_BIN" server.js
+```
+
+**Docker:** descomente `ALLOWED_CLIENT_IPS` em `docker-compose.yml` ou use `environment` no override.
+
+**Depois:** reinicie o proxy (`npm start`, `start-proxy.sh` ou `docker compose up -d --force-recreate`).
+
+A checagem vale para **HTTP** (`/health`, etc.) e para **CONNECT** (o que o editor usa). IP visto costuma ser o IPv4 da Máquina B em LAN (`::ffff:192.168.x.x` é normalizado).
+
+**Alternativa:** firewall no host (`ufw allow from <IP_MÁQUINA_B>`), sem mudar código — seção acima.
+
 ---
 
 ## Máquina B (cliente — Cursor, VS Code, VSCodium, …)
@@ -200,7 +226,7 @@ Resposta esperada: `{"status":"ok","name":"cursor-proxy"}`.
 | `scripts/install-cron.sh` | Instala/atualiza entradas no crontab do usuário |
 | `npm start` | Modo foreground (`node server.js`) |
 
-Variáveis opcionais: `PORT`, `PID_FILE`, `LOG_FILE`, `PROXY_PATH` (npm e container).
+Variáveis opcionais: `PORT`, `PID_FILE`, `LOG_FILE`, `PROXY_PATH`, `ALLOWED_CLIENT_IPS` (ver [restringir IP do cliente](#restringir-ip-do-cliente-no-proxy-opcional)).
 
 ---
 

@@ -7,3 +7,4 @@ services:
       - "${PORT:-3080}:3080"
     environment:
       PORT: "3080"
+      # ALLOWED_CLIENT_IPS: "192.168.1.20,192.168.18.50"  # opcional — ver README

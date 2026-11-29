@@ -29,60 +29,109 @@ Porta padrão: **3080**.
 
 ---
 
-## Requisitos (Máquina A)
+## Como executar (escolha uma abordagem)
 
-| Item | Detalhe |
-|------|---------|
-| **Node.js** | **18+** (testado com v20). Runtime para `server.js`. |
-| **npm** | Para instalar dependências (`express`, `http-proxy-middleware`). Não é preciso instalar pacotes globais. |
-| **Rede** | As duas máquinas na mesma LAN (ou rota até a porta do proxy). |
-| **Opcional** | `git` (clonar o repo), `curl` (testar `/health`), `ufw` (firewall). |
+| | **A) Node/npm na máquina** | **B) Container (Docker)** |
+|---|---------------------------|---------------------------|
+| **Melhor para** | Dev, cron 7h–23h com `scripts/` | Produção simples, restart automático |
+| **Precisa de** | Node 18+, npm | Docker Engine + Compose v2 |
+| **Porta na LAN** | `3080` no host | `3080` publicada (`-p` / compose) |
+| **Em background** | `start-proxy.sh` ou cron | `restart: unless-stopped` no compose |
+| **Logs** | `/tmp/cursor-proxy.log` | `docker compose logs -f` |
+
+Na **Máquina B** (cliente Cursor): igual nas duas — só `http.proxy` apontando para `http://<IP_MÁQUINA_A>:3080`.
+
+---
+
+## Requisitos comuns (Máquina A)
+
+- Repositório clonado; **rede LAN** até a porta **3080**; egress para domínios do Cursor (internet).
+- **Firewall no host** (ex.: `ufw`) liberando **3080** — de preferência só para o IP da Máquina B.
+
+Na **Máquina B**: Cursor instalado; **não** precisa de Node nem Docker.
+
+---
+
+## Clonar o projeto
+
+```bash
+git clone <URL_DO_REPOSITORIO> cursor-proxy
+cd cursor-proxy
+```
+
+---
+
+## Abordagem A — Node/npm na máquina
 
 **Debian/Ubuntu (exemplo):**
 
 ```bash
 sudo apt update
 sudo apt install -y nodejs npm git curl
-node --version   # deve ser >= 18
-npm --version
+node --version   # >= 18
+npm ci           # ou: npm install
 ```
 
-Só na **Máquina B** (cliente): Cursor instalado; **não** precisa de Node/npm para o proxy HTTP do IDE.
+**Subir o proxy**
+
+```bash
+npm start                    # foreground (terminal aberto)
+./scripts/start-proxy.sh    # background (PID em /tmp/cursor-proxy.pid)
+```
+
+Manutenção de deps: `npm update && npm audit`.
 
 ---
 
-## Instalação do projeto (Máquina A)
+## Abordagem B — Container (Docker)
+
+**Instalar Docker** (se ainda não tiver): [Docker Engine](https://docs.docker.com/engine/install/) + plugin Compose.
+
+**Build e execução (recomendado):**
 
 ```bash
-git clone <URL_DO_REPOSITORIO> cursor-proxy
-cd cursor-proxy
-npm ci          # ou: npm install
+docker compose up -d --build
 ```
 
-- Rode **`npm ci`** se existir `package-lock.json` (reprodutível); **`npm install`** também serve.
-- Dependências ficam em `node_modules/` (já listadas no lock; nada extra manual).
-- Atualizar deps e checar segurança: `npm update && npm audit`
+**Equivalente sem compose:**
+
+```bash
+docker build -t cursor-proxy .
+docker run -d --name cursor-proxy --restart unless-stopped -p 3080:3080 cursor-proxy
+```
+
+**Operação**
+
+```bash
+docker compose ps
+docker compose logs -f
+docker compose restart
+docker compose down
+```
+
+A imagem escuta em `0.0.0.0:3080` *dentro* do container; o mapeamento `3080:3080` expõe na interface do **host** — use o IP da Máquina A no Cursor, como na abordagem A.
+
+**Rede host (opcional):** se quiser o mesmo comportamento de “processo nativo” (sem NAT de publish), use um override local:
+
+```yaml
+# docker-compose.override.yml (não versionado — ver .gitignore)
+services:
+  cursor-proxy:
+    network_mode: host
+```
+
+Com `network_mode: host`, não use `ports:`; o processo usa a porta 3080 do host diretamente.
+
+**Automação:** o `docker-compose.yml` já define `restart: unless-stopped`. Para horário comercial em vez de cron nos scripts, agende no host, por exemplo:
+
+```cron
+0 7 * * 1-5 cd /caminho/para/cursor-proxy && docker compose up -d
+0 23 * * 1-5 cd /caminho/para/cursor-proxy && docker compose stop
+```
 
 ---
 
-## Passo a passo
-
-### Máquina A (onde o Cursor funciona — hospeda o proxy)
-
-**Primeira vez** (após `npm ci` / `npm install`):
-
-```bash
-cd cursor-proxy
-npm start
-```
-
-**Em background** (persiste ao fechar o terminal):
-
-```bash
-./scripts/start-proxy.sh
-```
-
-Anote o IP: `hostname -I`.
+## Firewall (Máquina A)
 
 **Firewall (recomendado restringir ao IP da Máquina B):**
 
@@ -94,7 +143,11 @@ sudo ufw reload
 
 Ou, só para teste na LAN inteira: `sudo ufw allow 3080/tcp && sudo ufw reload`.
 
-### Máquina B (onde o Cursor não funciona)
+Anote o IP da Máquina A: `hostname -I`.
+
+---
+
+## Máquina B (cliente Cursor)
 
 1. No Cursor: **Ctrl+Shift+P** → **“Open User Settings (JSON)”**.
 2. Adicione (troque pelo IP da Máquina A):
@@ -126,7 +179,7 @@ Resposta esperada: `{"status":"ok","name":"cursor-proxy"}`.
 
 ---
 
-## Scripts
+## Scripts (abordagem A — npm)
 
 | Script | Função |
 |--------|--------|
@@ -135,11 +188,11 @@ Resposta esperada: `{"status":"ok","name":"cursor-proxy"}`.
 | `scripts/install-cron.sh` | Instala/atualiza entradas no crontab do usuário |
 | `npm start` | Modo foreground (`node server.js`) |
 
-Variáveis opcionais: `PORT`, `PID_FILE`, `LOG_FILE`, `PROXY_PATH`.
+Variáveis opcionais: `PORT`, `PID_FILE`, `LOG_FILE`, `PROXY_PATH` (npm e container).
 
 ---
 
-## Crontab (automação na máquina que hospeda o proxy)
+## Crontab (abordagem A — npm)
 
 O proxy pode subir sozinho em dias úteis, no horário comercial.
 
@@ -174,4 +227,4 @@ Fins de semana o cron **não** inicia o serviço; use `scripts/start-proxy.sh` m
 2. **IP:** use o da LAN (`hostname -I`), não `127.0.0.1`.
 3. **Firewall na Máquina A:** porta **3080** liberada para a rede local.
 4. **Settings JSON:** só `http://IP:3080`, sem barra final, com `"http.proxySupport": "on"`.
-5. **Logs na Máquina A:** `tail -f /tmp/cursor-proxy.log` — devem aparecer `CONNECT` para hosts do Cursor.
+5. **Logs na Máquina A:** abordagem A → `tail -f /tmp/cursor-proxy.log`; abordagem B → `docker compose logs -f`. Devem aparecer `CONNECT` para hosts do Cursor.

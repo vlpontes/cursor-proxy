@@ -1,0 +1,9 @@
+services:
+  cursor-proxy:
+    build: .
+    container_name: cursor-proxy
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3080}:3080"
+    environment:
+      PORT: "3080"

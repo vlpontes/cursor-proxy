@@ -29,17 +29,70 @@ Porta padrão: **3080**.
 
 ---
 
+## Requisitos (Máquina A)
+
+| Item | Detalhe |
+|------|---------|
+| **Node.js** | **18+** (testado com v20). Runtime para `server.js`. |
+| **npm** | Para instalar dependências (`express`, `http-proxy-middleware`). Não é preciso instalar pacotes globais. |
+| **Rede** | As duas máquinas na mesma LAN (ou rota até a porta do proxy). |
+| **Opcional** | `git` (clonar o repo), `curl` (testar `/health`), `ufw` (firewall). |
+
+**Debian/Ubuntu (exemplo):**
+
+```bash
+sudo apt update
+sudo apt install -y nodejs npm git curl
+node --version   # deve ser >= 18
+npm --version
+```
+
+Só na **Máquina B** (cliente): Cursor instalado; **não** precisa de Node/npm para o proxy HTTP do IDE.
+
+---
+
+## Instalação do projeto (Máquina A)
+
+```bash
+git clone <URL_DO_REPOSITORIO> cursor-proxy
+cd cursor-proxy
+npm ci          # ou: npm install
+```
+
+- Rode **`npm ci`** se existir `package-lock.json` (reprodutível); **`npm install`** também serve.
+- Dependências ficam em `node_modules/` (já listadas no lock; nada extra manual).
+- Atualizar deps e checar segurança: `npm update && npm audit`
+
+---
+
 ## Passo a passo
 
 ### Máquina A (onde o Cursor funciona — hospeda o proxy)
 
+**Primeira vez** (após `npm ci` / `npm install`):
+
 ```bash
-cd ~/repos/cursor-proxy
-npm install
+cd cursor-proxy
 npm start
 ```
 
-Anote o IP: `hostname -I`. Se usar firewall: `sudo ufw allow 3080/tcp && sudo ufw reload`.
+**Em background** (persiste ao fechar o terminal):
+
+```bash
+./scripts/start-proxy.sh
+```
+
+Anote o IP: `hostname -I`.
+
+**Firewall (recomendado restringir ao IP da Máquina B):**
+
+```bash
+sudo ufw allow from <IP_MÁQUINA_B> to any port 3080 proto tcp
+sudo ufw deny 3080/tcp
+sudo ufw reload
+```
+
+Ou, só para teste na LAN inteira: `sudo ufw allow 3080/tcp && sudo ufw reload`.
 
 ### Máquina B (onde o Cursor não funciona)
 

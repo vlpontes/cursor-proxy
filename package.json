@@ -1,0 +1,14 @@
+{
+  "name": "cursor-proxy",
+  "version": "1.0.0",
+  "description": "Proxy para tráfego do Cursor (api2.cursor.sh e demais domínios). Use na máquina onde o Cursor funciona; a outra usa como proxy só no Cursor.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "http-proxy-middleware": "^2.0.6"
+  }
+}

@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Para o cursor-proxy usando o PID gravado.
+# Uso: ./scripts/stop-proxy.sh (ou via cron)
+
+PID_FILE="${PID_FILE:-/tmp/cursor-proxy.pid}"
+TARGET_MARKER="server.js"
+
+log() {
+  echo "[$(date '+%Y-%m-%d %H:%M:%S %z')] $*"
+}
+
+find_proxy_pid_by_port() {
+  local pids pid
+  pids="$(ss -ltnp 2>/dev/null | awk '$4 ~ /:3080$/ {print $0}' | sed -n 's/.*pid=\([0-9]\+\).*/\1/p')"
+  for pid in $pids; do
+    if [ -r "/proc/$pid/cmdline" ] && tr '\0' ' ' < "/proc/$pid/cmdline" | grep -Fq "$TARGET_MARKER"; then
+      echo "$pid"
+      return 0
+    fi
+  done
+  return 1
+}
+
+if [ ! -f "$PID_FILE" ]; then
+  if PID="$(find_proxy_pid_by_port)"; then
+    kill "$PID"
+    log "PID file ausente, mas proxy encontrado na porta 3080 e parado (PID $PID)."
+    exit 0
+  fi
+  log "Nenhum PID em $PID_FILE (proxy não estava rodando?)."
+  exit 0
+fi
+
+PID=$(cat "$PID_FILE")
+if kill -0 "$PID" 2>/dev/null; then
+  if [ -r "/proc/$PID/cmdline" ] && tr '\0' ' ' < "/proc/$PID/cmdline" | grep -Fq "$TARGET_MARKER"; then
+    kill "$PID"
+    log "Proxy parado (PID $PID)."
+  else
+    log "PID $PID existe, mas não é o proxy esperado. Limpando PID antigo sem matar processo."
+  fi
+else
+  log "Processo $PID já não existe."
+fi
+rm -f "$PID_FILE"

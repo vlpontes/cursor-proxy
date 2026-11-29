@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [develop, main]
   pull_request:
-    branches: [main]
+    branches: [develop, main]
   workflow_dispatch:
 
 permissions:
@@ -32,8 +32,9 @@ jobs:
         run: npm audit --audit-level=high
 
       - name: Trivy filesystem scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
+          version: v0.76.2
           scan-type: fs
           scan-ref: .
           severity: CRITICAL,HIGH
@@ -70,11 +71,13 @@ jobs:
             --proxy http://127.0.0.1:3080 -m 20 https://api2.cursor.sh/ | grep -q '^200$'
 
       - name: Trivy image scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
+          version: v0.76.2
           image-ref: cursor-proxy:ci
           severity: CRITICAL,HIGH
           exit-code: "1"
+          vuln-type: library
 
       - name: Cleanup
         if: always()

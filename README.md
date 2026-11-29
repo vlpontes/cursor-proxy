@@ -34,7 +34,7 @@ Porta padrão: **3080**.
 | | **A) Node/npm na máquina** | **B) Container (Docker)** |
 |---|---------------------------|---------------------------|
 | **Melhor para** | Dev, cron 7h–23h com `scripts/` | Produção simples, restart automático |
-| **Precisa de** | Node 18+, npm | Docker Engine + Compose v2 |
+| **Precisa de** | Node **22** LTS (recomendado), npm | Docker Engine + Compose v2 |
 | **Porta na LAN** | `3080` no host | `3080` publicada (`-p` / compose) |
 | **Em background** | `start-proxy.sh` ou cron | `restart: unless-stopped` no compose |
 | **Logs** | `/tmp/cursor-proxy.log` | `docker compose logs -f` |
@@ -84,6 +84,17 @@ Defina **default branch** = **`develop`** em [Settings → General](https://gith
 
 ---
 
+## Runtime Node.js
+
+| Contexto | Versão |
+|----------|--------|
+| CI e imagem Docker | **Node 22** LTS |
+| Uso em produção / novos hosts | **22** ou superior (paridade com CI) |
+
+O código não depende de APIs específicas de uma release: em redes de uso real o proxy também rodou com **Node 18** e **20** sem alteração. Essas versões estão **EOL** no [calendário do Node](https://nodejs.org/en/about/previous-releases); para instalação nova, prefira **22+**.
+
+---
+
 ## CI (GitHub Actions)
 
 Em push/PR em **`develop`** ou **`main`**, o workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda:
@@ -108,7 +119,7 @@ npm ci && npm run check && npm audit --audit-level=high
 ```bash
 sudo apt update
 sudo apt install -y nodejs npm git curl
-node --version   # >= 18
+node --version   # 22.x (veja "Runtime Node.js" acima)
 npm ci           # ou: npm install
 ```
 

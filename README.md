@@ -2,7 +2,7 @@
 
 Use quando **nesta máquina** o Cursor funciona, mas **em outra máquina na mesma rede** não. Esta máquina vira um proxy que encaminha **apenas** o tráfego do Cursor.
 
-**Na outra máquina:** configure o proxy **só no Cursor** (não no sistema), assim só o Cursor usa o proxy; o resto das aplicações continua pela saída padrão.
+**Na outra máquina (cliente):** configure o proxy **no editor**, não no sistema — assim só esse app usa o proxy; o resto continua pela saída normal. Funciona em qualquer fork baseado em VS Code que respeite `http.proxy`, por exemplo **Cursor**, **VS Code**, **VSCodium**.
 
 ---
 
@@ -39,7 +39,7 @@ Porta padrão: **3080**.
 | **Em background** | `start-proxy.sh` ou cron | `restart: unless-stopped` no compose |
 | **Logs** | `/tmp/cursor-proxy.log` | `docker compose logs -f` |
 
-Na **Máquina B** (cliente Cursor): igual nas duas — só `http.proxy` apontando para `http://<IP_MÁQUINA_A>:3080`.
+Na **Máquina B** (cliente): igual nas duas abordagens de hospedagem — `http.proxy` apontando para `http://<IP_MÁQUINA_A>:3080` no editor.
 
 ---
 
@@ -48,7 +48,7 @@ Na **Máquina B** (cliente Cursor): igual nas duas — só `http.proxy` apontand
 - Repositório clonado; **rede LAN** até a porta **3080**; egress para domínios do Cursor (internet).
 - **Firewall no host** (ex.: `ufw`) liberando **3080** — de preferência só para o IP da Máquina B.
 
-Na **Máquina B**: Cursor instalado; **não** precisa de Node nem Docker.
+Na **Máquina B**: editor instalado (Cursor, VS Code, VSCodium, etc.); **não** precisa de Node nem Docker na máquina cliente.
 
 ---
 
@@ -109,7 +109,7 @@ docker compose restart
 docker compose down
 ```
 
-A imagem escuta em `0.0.0.0:3080` *dentro* do container; o mapeamento `3080:3080` expõe na interface do **host** — use o IP da Máquina A no Cursor, como na abordagem A.
+A imagem escuta em `0.0.0.0:3080` *dentro* do container; o mapeamento `3080:3080` expõe na interface do **host** — use o IP da Máquina A no `http.proxy` do editor, como na abordagem A.
 
 **Rede host (opcional):** se quiser o mesmo comportamento de “processo nativo” (sem NAT de publish), use um override local:
 
@@ -156,17 +156,20 @@ Anote o IP da Máquina A: `hostname -I`.
 
 ---
 
-## Máquina B (cliente Cursor)
+## Máquina B (cliente — Cursor, VS Code, VSCodium, …)
 
-1. No Cursor: **Ctrl+Shift+P** → **“Open User Settings (JSON)”**.
+Em editores no estilo VS Code, o proxy é **por aplicativo** (`settings.json`), não proxy global do SO.
+
+1. Abra as configurações JSON do usuário:
+   - **Cursor / VS Code / VSCodium:** **Ctrl+Shift+P** → **“Open User Settings (JSON)”** (ou equivalente no menu).
 2. Adicione (troque pelo IP da Máquina A):
    ```json
    "http.proxy": "http://192.168.1.10:3080",
    "http.proxySupport": "on"
    ```
-3. Salve e reinicie o Cursor.
+3. Salve e **reinicie o editor**.
 
-Para **`cursor-agent` no terminal** (não usa `http.proxy` do IDE), exporte na sessão:
+Para **`cursor-agent`** no terminal (CLI do Cursor; não lê `http.proxy` do IDE), exporte na sessão:
 
 ```bash
 export HTTP_PROXY="http://<IP_MÁQUINA_A>:3080"
@@ -235,5 +238,5 @@ Fins de semana o cron **não** inicia o serviço; use `scripts/start-proxy.sh` m
 1. **Teste de rede:** `curl http://<IP_DA_MÁQUINA_A>:3080/health` na Máquina B.
 2. **IP:** use o da LAN (`hostname -I`), não `127.0.0.1`.
 3. **Firewall na Máquina A:** porta **3080** liberada para a rede local.
-4. **Settings JSON:** só `http://IP:3080`, sem barra final, com `"http.proxySupport": "on"`.
+4. **Settings JSON do editor:** só `http://IP:3080`, sem barra final, com `"http.proxySupport": "on"`. Vale para Cursor, VS Code, Codium e forks parecidos.
 5. **Logs na Máquina A:** abordagem A → `tail -f /tmp/cursor-proxy.log`; abordagem B → `docker compose logs -f`. Devem aparecer `CONNECT` para hosts do Cursor.

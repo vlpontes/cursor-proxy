@@ -11,27 +11,36 @@ permissions:
   contents: read
 
 jobs:
-  code:
-    name: Code (npm)
+  app-validation:
+    name: "App: npm syntax, audit, Snyk OSS & Trivy (repo)"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - name: Checkout repository
+        uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v5
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v5
         with:
           node-version: "22"
           cache: npm
 
-      - name: Install dependencies
+      - name: npm ci — install dependencies from lockfile
         run: npm ci
 
-      - name: Syntax check
+      - name: npm run check — syntax check (server.js)
         run: npm run check
 
-      - name: Audit dependencies
+      - name: npm audit — npm registry advisory (high+)
         run: npm audit --audit-level=high
 
-      - name: Trivy filesystem scan
+      - name: Snyk — Open Source (package.json / lockfile)
+        uses: snyk/actions/node@master
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        with:
+          args: --severity-threshold=high
+
+      - name: Trivy — filesystem scan (manifests, lockfile, IaC)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           version: v0.76.2
@@ -41,17 +50,18 @@ jobs:
           exit-code: "1"
           skip-dirs: node_modules
 
-  container:
-    name: Container (Docker)
+  docker-validation:
+    name: "Docker: build, smoke, Snyk image & Trivy (library)"
     runs-on: ubuntu-latest
-    needs: code
+    needs: app-validation
     steps:
-      - uses: actions/checkout@v5
+      - name: Checkout repository
+        uses: actions/checkout@v5
 
-      - name: Build image
+      - name: docker build — production image
         run: docker build -t cursor-proxy:ci .
 
-      - name: Start container and wait for health
+      - name: Smoke — container /health endpoint
         run: |
           docker run -d --name cursor-proxy-ci -p 3080:3080 cursor-proxy:ci
           for i in $(seq 1 45); do
@@ -65,12 +75,20 @@ jobs:
           docker logs cursor-proxy-ci
           exit 1
 
-      - name: HTTPS CONNECT smoke test
+      - name: Smoke — HTTPS CONNECT via proxy (api2.cursor.sh)
         run: |
           curl -fsS -o /dev/null -w "%{http_code}\n" \
             --proxy http://127.0.0.1:3080 -m 20 https://api2.cursor.sh/ | grep -q '^200$'
 
-      - name: Trivy image scan
+      - name: Snyk — Container (cursor-proxy:ci)
+        uses: snyk/actions/docker@master
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        with:
+          image: cursor-proxy:ci
+          args: --severity-threshold=high --file=Dockerfile --exclude-base-image-vulns
+
+      - name: Trivy — image scan (Node libraries in image)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           version: v0.76.2
@@ -79,6 +97,6 @@ jobs:
           exit-code: "1"
           vuln-type: library
 
-      - name: Cleanup
+      - name: Cleanup — stop CI container
         if: always()
         run: docker rm -f cursor-proxy-ci 2>/dev/null || true
